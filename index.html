@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Рандомизатор Рас</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container {
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 500px;
+      width: 100%;
+    }
+
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 30px;
+      font-size: 28px;
+    }
+
+    .input-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #555;
+      font-weight: 600;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      font-size: 16px;
+      transition: border-color 0.3s;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      margin-bottom: 10px;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .test-btn {
+      background: #6c757d;
+      font-size: 12px;
+      padding: 8px;
+      margin-top: 5px;
+    }
+
+    .test-btn:hover {
+      box-shadow: 0 10px 20px rgba(108, 117, 125, 0.4);
+    }
+
+    .results {
+      margin-top: 30px;
+      display: none;
+    }
+
+    .results.show {
+      display: block;
+    }
+
+    .player-result {
+      background: #f8f9fa;
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 15px;
+      border-left: 5px solid #667eea;
+    }
+
+    .player-name {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 5px;
+    }
+
+    .race-name {
+      font-size: 24px;
+      font-weight: 700;
+      color: #333;
+    }
+
+    .copy-btn {
+      background: #28a745;
+      margin-top: 20px;
+    }
+
+    .copy-btn:hover {
+      box-shadow: 0 10px 20px rgba(40, 167, 69, 0.4);
+    }
+
+    .info {
+      text-align: center;
+      color: #666;
+      font-size: 14px;
+      margin-top: 20px;
+      line-height: 1.6;
+    }
+
+    #testResults {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      font-size: 12px;
+      max-height: 400px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    #testResults.show {
+      display: block;
+    }
+
+    .test-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 0;
+      border-bottom: 1px solid #e0e0e0;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>🎲 Рандомизатор Рас</h1>
+
+    <div class="input-group">
+      <label for="seed">Seed-фраза:</label>
+      <input type="text" id="seed" placeholder="Введите общую seed-фразу">
+      <div style="margin-top: 8px; font-size: 12px; color: #888;" id="fullSeed"></div>
+    </div>
+
+    <button onclick="randomize()">Рандомизировать</button>
+    <button class="test-btn" onclick="testDistribution()">🧪 Тест распределения (1000 итераций)</button>
+
+    <div class="results" id="results">
+      <div class="player-result">
+        <div class="player-name" id="player1Name">Игрок 1</div>
+        <div class="race-name" id="player1Race">-</div>
+      </div>
+
+      <div class="player-result">
+        <div class="player-name" id="player2Name">Игрок 2</div>
+        <div class="race-name" id="player2Race">-</div>
+      </div>
+
+      <button class="copy-btn" onclick="copyLink(this)">📋 Скопировать ссылку</button>
+    </div>
+
+    <div class="info">
+      💡 Договоритесь о seed-фразе с другом. Одинаковая фраза в один день всегда даст одинаковый результат, но завтра
+      будет другой!
+    </div>
+
+    <div id="testResults"></div>
+  </div>
+
+  <script>
+    const races = [
+      "Казарма 1 - Rogue",
+      "Казарма 1 - Human",
+      "Казарма 2 - Ночные эльфы",
+      "Казарма 2 - Темнорожденные",
+      "Казарма 2 - Эльфы крови",
+      "Казарма 3 - Таурены",
+      "Казарма 3 - Орки",
+      "Казарма 3 - Волки",
+      "Казарма 3 - Гоблины",
+      "Казарма 3 - Троли",
+      "Казарма 3 - Панды"
+    ];
+
+    // MD5 хеш-функция
+    function md5(string) {
+      function rotateLeft(value, amount) {
+        return (value << amount) | (value >>> (32 - amount));
+      }
+
+      function addUnsigned(x, y) {
+        const lsw = (x & 0xFFFF) + (y & 0xFFFF);
+        const msw = (x >> 16) + (y >> 16) + (lsw >> 16);
+        return (msw << 16) | (lsw & 0xFFFF);
+      }
+
+      function utf8Encode(string) {
+        string = string.replace(/\r\n/g, "\n");
+        let utftext = "";
+        for (let n = 0; n < string.length; n++) {
+          const c = string.charCodeAt(n);
+          if (c < 128) {
+            utftext += String.fromCharCode(c);
+          } else if ((c > 127) && (c < 2048)) {
+            utftext += String.fromCharCode((c >> 6) | 192);
+            utftext += String.fromCharCode((c & 63) | 128);
+          } else {
+            utftext += String.fromCharCode((c >> 12) | 224);
+            utftext += String.fromCharCode(((c >> 6) & 63) | 128);
+            utftext += String.fromCharCode((c & 63) | 128);
+          }
+        }
+        return utftext;
+      }
+
+      function convertToWordArray(string) {
+        const wordArray = [];
+        let i;
+        for (i = 0; i < string.length * 8; i += 8) {
+          wordArray[i >> 5] |= (string.charCodeAt(i / 8) & 0xFF) << (i % 32);
+        }
+        return wordArray;
+      }
+
+      function wordToHex(value) {
+        let hex = "";
+        for (let i = 0; i < 4; i++) {
+          hex += (((value >> (i * 8 + 4)) & 0x0F).toString(16)) +
+            (((value >> (i * 8)) & 0x0F).toString(16));
+        }
+        return hex;
+      }
+
+      const x = convertToWordArray(utf8Encode(string));
+      let a = 0x67452301;
+      let b = 0xEFCDAB89;
+      let c = 0x98BADCFE;
+      let d = 0x10325476;
+
+      const S11 = 7, S12 = 12, S13 = 17, S14 = 22;
+      const S21 = 5, S22 = 9, S23 = 14, S24 = 20;
+      const S31 = 4, S32 = 11, S33 = 16, S34 = 23;
+      const S41 = 6, S42 = 10, S43 = 15, S44 = 21;
+
+      function F(x, y, z) { return (x & y) | ((~x) & z); }
+      function G(x, y, z) { return (x & z) | (y & (~z)); }
+      function H(x, y, z) { return (x ^ y ^ z); }
+      function I(x, y, z) { return (y ^ (x | (~z))); }
+
+      function FF(a, b, c, d, x, s, ac) {
+        a = addUnsigned(a, addUnsigned(addUnsigned(F(b, c, d), x), ac));
+        return addUnsigned(rotateLeft(a, s), b);
+      }
+
+      function GG(a, b, c, d, x, s, ac) {
+        a = addUnsigned(a, addUnsigned(addUnsigned(G(b, c, d), x), ac));
+        return addUnsigned(rotateLeft(a, s), b);
+      }
+
+      function HH(a, b, c, d, x, s, ac) {
+        a = addUnsigned(a, addUnsigned(addUnsigned(H(b, c, d), x), ac));
+        return addUnsigned(rotateLeft(a, s), b);
+      }
+
+      function II(a, b, c, d, x, s, ac) {
+        a = addUnsigned(a, addUnsigned(addUnsigned(I(b, c, d), x), ac));
+        return addUnsigned(rotateLeft(a, s), b);
+      }
+
+      x[string.length * 8 >> 5] |= 0x80 << (string.length * 8 % 32);
+      x[(((string.length * 8 + 64) >>> 9) << 4) + 14] = string.length * 8;
+
+      for (let k = 0; k < x.length; k += 16) {
+        const AA = a, BB = b, CC = c, DD = d;
+
+        a = FF(a, b, c, d, x[k + 0], S11, 0xD76AA478);
+        d = FF(d, a, b, c, x[k + 1], S12, 0xE8C7B756);
+        c = FF(c, d, a, b, x[k + 2], S13, 0x242070DB);
+        b = FF(b, c, d, a, x[k + 3], S14, 0xC1BDCEEE);
+        a = FF(a, b, c, d, x[k + 4], S11, 0xF57C0FAF);
+        d = FF(d, a, b, c, x[k + 5], S12, 0x4787C62A);
+        c = FF(c, d, a, b, x[k + 6], S13, 0xA8304613);
+        b = FF(b, c, d, a, x[k + 7], S14, 0xFD469501);
+        a = FF(a, b, c, d, x[k + 8], S11, 0x698098D8);
+        d = FF(d, a, b, c, x[k + 9], S12, 0x8B44F7AF);
+        c = FF(c, d, a, b, x[k + 10], S13, 0xFFFF5BB1);
+        b = FF(b, c, d, a, x[k + 11], S14, 0x895CD7BE);
+        a = FF(a, b, c, d, x[k + 12], S11, 0x6B901122);
+        d = FF(d, a, b, c, x[k + 13], S12, 0xFD987193);
+        c = FF(c, d, a, b, x[k + 14], S13, 0xA679438E);
+        b = FF(b, c, d, a, x[k + 15], S14, 0x49B40821);
+        a = GG(a, b, c, d, x[k + 1], S21, 0xF61E2562);
+        d = GG(d, a, b, c, x[k + 6], S22, 0xC040B340);
+        c = GG(c, d, a, b, x[k + 11], S23, 0x265E5A51);
+        b = GG(b, c, d, a, x[k + 0], S24, 0xE9B6C7AA);
+        a = GG(a, b, c, d, x[k + 5], S21, 0xD62F105D);
+        d = GG(d, a, b, c, x[k + 10], S22, 0x2441453);
+        c = GG(c, d, a, b, x[k + 15], S23, 0xD8A1E681);
+        b = GG(b, c, d, a, x[k + 4], S24, 0xE7D3FBC8);
+        a = GG(a, b, c, d, x[k + 9], S21, 0x21E1CDE6);
+        d = GG(d, a, b, c, x[k + 14], S22, 0xC33707D6);
+        c = GG(c, d, a, b, x[k + 3], S23, 0xF4D50D87);
+        b = GG(b, c, d, a, x[k + 8], S24, 0x455A14ED);
+        a = GG(a, b, c, d, x[k + 13], S21, 0xA9E3E905);
+        d = GG(d, a, b, c, x[k + 2], S22, 0xFCEFA3F8);
+        c = GG(c, d, a, b, x[k + 7], S23, 0x676F02D9);
+        b = GG(b, c, d, a, x[k + 12], S24, 0x8D2A4C8A);
+        a = HH(a, b, c, d, x[k + 5], S31, 0xFFFA3942);
+        d = HH(d, a, b, c, x[k + 8], S32, 0x8771F681);
+        c = HH(c, d, a, b, x[k + 11], S33, 0x6D9D6122);
+        b = HH(b, c, d, a, x[k + 14], S34, 0xFDE5380C);
+        a = HH(a, b, c, d, x[k + 1], S31, 0xA4BEEA44);
+        d = HH(d, a, b, c, x[k + 4], S32, 0x4BDECFA9);
+        c = HH(c, d, a, b, x[k + 7], S33, 0xF6BB4B60);
+        b = HH(b, c, d, a, x[k + 10], S34, 0xBEBFBC70);
+        a = HH(a, b, c, d, x[k + 13], S31, 0x289B7EC6);
+        d = HH(d, a, b, c, x[k + 0], S32, 0xEAA127FA);
+        c = HH(c, d, a, b, x[k + 3], S33, 0xD4EF3085);
+        b = HH(b, c, d, a, x[k + 6], S34, 0x4881D05);
+        a = HH(a, b, c, d, x[k + 9], S31, 0xD9D4D039);
+        d = HH(d, a, b, c, x[k + 12], S32, 0xE6DB99E5);
+        c = HH(c, d, a, b, x[k + 15], S33, 0x1FA27CF8);
+        b = HH(b, c, d, a, x[k + 2], S34, 0xC4AC5665);
+        a = II(a, b, c, d, x[k + 0], S41, 0xF4292244);
+        d = II(d, a, b, c, x[k + 7], S42, 0x432AFF97);
+        c = II(c, d, a, b, x[k + 14], S43, 0xAB9423A7);
+        b = II(b, c, d, a, x[k + 5], S44, 0xFC93A039);
+        a = II(a, b, c, d, x[k + 12], S41, 0x655B59C3);
+        d = II(d, a, b, c, x[k + 3], S42, 0x8F0CCC92);
+        c = II(c, d, a, b, x[k + 10], S43, 0xFFEFF47D);
+        b = II(b, c, d, a, x[k + 1], S44, 0x85845DD1);
+        a = II(a, b, c, d, x[k + 8], S41, 0x6FA87E4F);
+        d = II(d, a, b, c, x[k + 15], S42, 0xFE2CE6E0);
+        c = II(c, d, a, b, x[k + 6], S43, 0xA3014314);
+        b = II(b, c, d, a, x[k + 13], S44, 0x4E0811A1);
+        a = II(a, b, c, d, x[k + 4], S41, 0xF7537E82);
+        d = II(d, a, b, c, x[k + 11], S42, 0xBD3AF235);
+        c = II(c, d, a, b, x[k + 2], S43, 0x2AD7D2BB);
+        b = II(b, c, d, a, x[k + 9], S44, 0xEB86D391);
+
+        a = addUnsigned(a, AA);
+        b = addUnsigned(b, BB);
+        c = addUnsigned(c, CC);
+        d = addUnsigned(d, DD);
+      }
+
+      return (wordToHex(a) + wordToHex(b) + wordToHex(c) + wordToHex(d)).toLowerCase();
+    }
+
+    // Получение текущей даты в формате дд.мм.гггг
+    function getCurrentDate() {
+      const now = new Date();
+      const day = String(now.getDate()).padStart(2, '0');
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const year = now.getFullYear();
+      return `${day}.${month}.${year}`;
+    }
+
+    // Linear Congruential Generator (LCG) для seeded random
+    class SeededRandom {
+      constructor(seed) {
+        // Преобразуем MD5 хеш в число для seed
+        const hash = md5(seed);
+        this.seed = parseInt(hash.substring(0, 8), 16);
+      }
+
+      next() {
+        // LCG параметры (используются в glibc)
+        this.seed = (this.seed * 1103515245 + 12345) & 0x7fffffff;
+        return this.seed / 0x7fffffff;
+      }
+
+      nextInt(max) {
+        return Math.floor(this.next() * max);
+      }
+    }
+
+    // Fisher-Yates shuffle с LCG
+    function shuffleArray(array, seed) {
+      const shuffled = [...array];
+      const rng = new SeededRandom(seed);
+
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = rng.nextInt(i + 1);
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled;
+    }
+
+    // Получение параметров из URL
+    function getUrlParams() {
+      const hash = window.location.hash.substring(1);
+      const params = {};
+      hash.split('&').forEach(param => {
+        const [key, value] = param.split('=');
+        if (key && value) {
+          params[key] = decodeURIComponent(value);
+        }
+      });
+      return params;
+    }
+
+    // Инициализация при загрузке страницы
+    window.onload = function () {
+      const params = getUrlParams();
+
+      if (params.seed) {
+        document.getElementById('seed').value = params.seed;
+        randomize();
+      }
+
+      if (params.p1) {
+        document.getElementById('player1Name').textContent = params.p1;
+      }
+
+      if (params.p2) {
+        document.getElementById('player2Name').textContent = params.p2;
+      }
+    };
+
+    function randomize() {
+      const seedInput = document.getElementById('seed').value.trim();
+
+      if (!seedInput) {
+        alert('Пожалуйста, введите seed-фразу!');
+        return;
+      }
+
+      const currentDate = getCurrentDate();
+      const fullSeed = `${seedInput}-${currentDate}`;
+
+      document.getElementById('fullSeed').textContent = `Используется: ${fullSeed}`;
+
+      const hash = md5(fullSeed);
+      const shuffled = shuffleArray(races, hash);
+      const results = [shuffled[0], shuffled[1]];
+
+      document.getElementById('player1Race').textContent = results[0];
+      document.getElementById('player2Race').textContent = results[1];
+      document.getElementById('results').classList.add('show');
+
+      updateUrl(seedInput);
+    }
+
+    function updateUrl(seed) {
+      const params = getUrlParams();
+      let hash = `seed=${encodeURIComponent(seed)}`;
+
+      if (params.p1) {
+        hash += `&p1=${encodeURIComponent(params.p1)}`;
+      }
+      if (params.p2) {
+        hash += `&p2=${encodeURIComponent(params.p2)}`;
+      }
+
+      window.location.hash = hash;
+    }
+
+    function copyLink(button) {
+      const url = window.location.href;
+      navigator.clipboard.writeText(url).then(() => {
+        const originalText = button.textContent;
+        button.textContent = '✅ Скопировано!';
+        setTimeout(() => {
+          button.textContent = originalText;
+        }, 2000);
+      });
+    }
+
+    // Тестирование распределения
+    function testDistribution() {
+      const testResults = document.getElementById('testResults');
+      testResults.innerHTML = '<strong>Тестирование 1000 случайных seed-фраз...</strong><br><br>';
+      testResults.classList.add('show');
+
+      const counts = {};
+      races.forEach(race => counts[race] = 0);
+
+      for (let i = 0; i < 1000; i++) {
+        const testSeed = `test-${i}-${Math.random()}`;
+        const hash = md5(testSeed);
+        const shuffled = shuffleArray(races, hash);
+
+        counts[shuffled[0]]++;
+        counts[shuffled[1]]++;
+      }
+
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+
+      let html = '<strong>Результаты (сколько раз раса попалась из 2000 возможных):</strong><br><br>';
+      sorted.forEach(([race, count]) => {
+        const percentage = (count / 2000 * 100).toFixed(1);
+        const expected = ((2 / races.length) * 1000 / 2000 * 100).toFixed(1); // Правильный расчёт!
+        html += `<div class="test-item">
+                    <span>${race}</span>
+                    <span><strong>${count}</strong> (${percentage}% | ожид: ~${expected}%)</span>
+                </div>`;
+      });
+
+      testResults.innerHTML = html;
+    }
+  </script>
+</body>
+
+</html>
