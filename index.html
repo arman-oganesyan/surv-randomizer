@@ -178,7 +178,6 @@
     </div>
 
     <button onclick="randomize()">Рандомизировать</button>
-    <button class="test-btn" onclick="testDistribution()">🧪 Тест распределения (1000 итераций)</button>
 
     <div class="results" id="results">
       <div class="player-result">
@@ -195,26 +194,41 @@
     </div>
 
     <div class="info">
-      💡 Договоритесь о seed-фразе с другом. Одинаковая фраза в один день всегда даст одинаковый результат, но завтра
-      будет другой!
+      💡 Договоритесь о seed-фразе с другом. Одинаковая фраза в один день всегда даст одинаковый результат, но завтра будет другой!
     </div>
+
+    <button class="test-btn" onclick="testDistribution()">🧪 Тест распределения (1000 итераций)</button>
 
     <div id="testResults"></div>
   </div>
 
   <script>
     const races = [
-      "Казарма 1 - Rogue",
-      "Казарма 1 - Human",
-      "Казарма 2 - Ночные эльфы",
-      "Казарма 2 - Темнорожденные",
-      "Казарма 2 - Эльфы крови",
-      "Казарма 3 - Таурены",
-      "Казарма 3 - Орки",
-      "Казарма 3 - Волки",
-      "Казарма 3 - Гоблины",
-      "Казарма 3 - Троли",
-      "Казарма 3 - Панды"
+      "1.1.  Альянс: ЛЮДИ",
+      "1.2.  Альянс: ДВОРФМЫ",
+      "1.3.  Альянс: ЖУЛИКИ",
+       //"1.4.  Альянс: ГНОМЫ", // гномами не играем
+
+      "2.1.  Орда: ОРКИ",
+      "2.2.  Орда: ТРОЛЛИ",
+      "2.3.  Орда: ТАУРЕНЫ",
+      "2.4.  Орда: ГОБЛИНЫ",
+      "2.5.  Орда: ПАНДАРЕН",
+      "2.6.  Орда: ВОЛКЕНЫ",
+
+      "3.1.  Древние: НОЧНЫЕ ЭЛЬФЫ",
+      "3.2.  Древние: НАГИ",
+      "3.3.  Древние: ЭЛЬФЫ КРОВИ",
+      "3.4.  Древние: ДРЕНЕИ",
+      "3.5.  Древние: ТЕМНОРОЖДЕННЫЕ",
+      "3.6.  Древние: ЭЛЬФЫ БЕЗДНЫ",
+
+      "4.1.  Хаос: ДЕМОНЫ",
+      "4.2.  Хаос: НЕЖИТЬ",
+      "4.3.  Хаос: ОРКИ СКВЕРНЫ",
+      "4.4.  Хаос: САУРОКИ",
+      "4.5.  Хаос: ТЕМНАЯ ОРДА",
+      "4.6.  Хаос: КИРАДЖИ",
     ];
 
     // MD5 хеш-функция
@@ -382,12 +396,12 @@
       return (wordToHex(a) + wordToHex(b) + wordToHex(c) + wordToHex(d)).toLowerCase();
     }
 
-    // Получение текущей даты в формате дд.мм.гггг
+    // Получение текущей даты в формате дд.мм.гггг (UTC)
     function getCurrentDate() {
       const now = new Date();
-      const day = String(now.getDate()).padStart(2, '0');
-      const month = String(now.getMonth() + 1).padStart(2, '0');
-      const year = now.getFullYear();
+      const day = String(now.getUTCDate()).padStart(2, '0');
+      const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+      const year = now.getUTCFullYear();
       return `${day}.${month}.${year}`;
     }
 
@@ -525,7 +539,7 @@
       let html = '<strong>Результаты (сколько раз раса попалась из 2000 возможных):</strong><br><br>';
       sorted.forEach(([race, count]) => {
         const percentage = (count / 2000 * 100).toFixed(1);
-        const expected = ((2 / races.length) * 1000 / 2000 * 100).toFixed(1); // Правильный расчёт!
+        const expected = ((2 / races.length) * 1000 / 2000 * 100).toFixed(1);
         html += `<div class="test-item">
                     <span>${race}</span>
                     <span><strong>${count}</strong> (${percentage}% | ожид: ~${expected}%)</span>
