@@ -572,9 +572,30 @@
     }
 
     const STORAGE_KEY = 'surv-randomizer-player-names';
+    const DEFAULT_PLAYER_NAME_PREFIX = 'Игрок';
+
+    function getDefaultPlayerName(slot) {
+      return DEFAULT_PLAYER_NAME_PREFIX + ' ' + slot;
+    }
+
     let playerCount = 2;
-    let namesLoadedFromUrl = false; // when true, never save to localStorage (preserve local names)
-    const playerNames = { 1: 'Игрок 1', 2: 'Игрок 2', 3: 'Игрок 3', 4: 'Игрок 4' };
+    let namesLoadedFromUrl = false;
+    let localNamesBeforeUrl = null; // user's local names when we loaded from URL (for merge on save)
+    const playerNames = { 1: getDefaultPlayerName(1), 2: getDefaultPlayerName(2), 3: getDefaultPlayerName(3), 4: getDefaultPlayerName(4) };
+
+    /** Returns true if stored has any personalized names (not default "Игрок N"). When true, we protect those slots when saving over URL names. */
+    function hasCustomLocalNames(stored) {
+      if (!stored) return false;
+      for (let i = 1; i <= 4; i++) {
+        const val = stored[i];
+        if (val && val !== getDefaultPlayerName(i)) return true;
+      }
+      return false;
+    }
+
+    function isDefaultName(slot, name) {
+      return !name || name === getDefaultPlayerName(slot);
+    }
 
     function loadPlayerNamesFromStorage() {
       try {
@@ -586,11 +607,14 @@
     }
 
     function savePlayerNamesToStorage() {
-      if (namesLoadedFromUrl) return; // never overwrite localStorage when viewing shared link
       try {
         const toSave = {};
         for (let i = 1; i <= 4; i++) {
-          toSave[i] = playerNames[i] || 'Игрок ' + i;
+          if (namesLoadedFromUrl && localNamesBeforeUrl && !isDefaultName(i, localNamesBeforeUrl[i])) {
+            toSave[i] = localNamesBeforeUrl[i]; // keep user's custom name for this slot
+          } else {
+            toSave[i] = playerNames[i] || getDefaultPlayerName(i); // use current (URL or edited)
+          }
         }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
       } catch (_) {}
@@ -601,7 +625,8 @@
       for (let i = 1; i <= playerCount; i++) {
         const input = document.getElementById('player' + i + 'Input');
         const isEditing = input && input.style.display !== 'none';
-        names[i] = (isEditing ? input.value.trim() : (playerNames[i] || 'Игрок ' + i)) || 'Игрок ' + i;
+        const defaultName = getDefaultPlayerName(i);
+        names[i] = (isEditing ? input.value.trim() : (playerNames[i] || defaultName)) || defaultName;
       }
       return names;
     }
@@ -621,7 +646,7 @@
       label.style.display = 'none';
       editBtn.style.display = 'none';
       input.style.display = 'block';
-      input.value = playerNames[i] || 'Игрок ' + i;
+      input.value = playerNames[i] || getDefaultPlayerName(i);
       input.focus();
     }
 
@@ -630,12 +655,13 @@
       const editBtn = document.getElementById('player' + i + 'EditBtn');
       const input = document.getElementById('player' + i + 'Input');
       const val = input.value.trim();
-      playerNames[i] = val || 'Игрок ' + i;
+      playerNames[i] = val || getDefaultPlayerName(i);
       label.textContent = playerNames[i];
       label.style.display = '';
       editBtn.style.display = '';
       input.style.display = 'none';
       namesLoadedFromUrl = false;
+      localNamesBeforeUrl = null;
       savePlayerNamesToStorage();
     }
 
@@ -649,11 +675,11 @@
           <div class="player-name-row">
             <span class="player-name-label" id="player${i}Label"></span>
             <button type="button" class="player-name-edit-btn" id="player${i}EditBtn" onclick="startEditName(${i})" aria-label="Редактировать">✏️</button>
-            <input type="text" class="player-name-input" id="player${i}Input" placeholder="Игрок ${i}" style="display:none">
+            <input type="text" class="player-name-input" id="player${i}Input" placeholder="${getDefaultPlayerName(i)}" style="display:none">
           </div>
           <div class="race-name" id="player${i}Race">-</div>
         `;
-        div.querySelector('#player' + i + 'Label').textContent = playerNames[i] || 'Игрок ' + i;
+        div.querySelector('#player' + i + 'Label').textContent = playerNames[i] || getDefaultPlayerName(i);
         const input = div.querySelector('input');
         const playerIndex = i;
         input.addEventListener('blur', () => finishEditName(playerIndex));
@@ -684,7 +710,10 @@
       // URL first, then localStorage, then defaults
       const hasNamesInUrl = params.p1 || params.p2 || params.p3 || params.p4;
       if (hasNamesInUrl) {
-        namesLoadedFromUrl = true;
+        const stored = loadPlayerNamesFromStorage();
+        const userHasCustomNames = hasCustomLocalNames(stored);
+        namesLoadedFromUrl = userHasCustomNames;
+        localNamesBeforeUrl = userHasCustomNames ? (stored || {}) : null;
         for (let i = 1; i <= 4; i++) {
           if (params['p' + i]) {
             playerNames[i] = params['p' + i];
@@ -754,8 +783,8 @@
       const names = document.getElementById('playerSlots').children.length > 0 ? getPlayerNamesFromInputs() : playerNames;
       let hash = `seed=${encodeURIComponent(seed)}&players=${playerCount}`;
       for (let i = 1; i <= playerCount; i++) {
-        const name = names[i] || 'Игрок ' + i;
-        if (name !== 'Игрок ' + i) {
+        const name = names[i] || getDefaultPlayerName(i);
+        if (name !== getDefaultPlayerName(i)) {
           hash += `&p${i}=${encodeURIComponent(name)}`;
         }
       }
