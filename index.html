@@ -63,6 +63,37 @@
       border-color: #667eea;
     }
 
+    .player-count-btns {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .count-btn {
+      flex: 1;
+      padding: 10px;
+      font-size: 16px;
+      margin-bottom: 0;
+      background: #e9ecef;
+      color: #6c757d;
+    }
+
+    .count-btn:not(.active):hover {
+      background: #dee2e6;
+      color: #495057;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .count-btn.active {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.5);
+    }
+
+    .count-btn.active:hover {
+      background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
+    }
+
     button {
       width: 100%;
       padding: 15px;
@@ -204,19 +235,19 @@
       <div style="margin-top: 8px; font-size: 12px; color: #888;" id="fullSeed"></div>
     </div>
 
+    <div class="input-group">
+      <label>Количество игроков:</label>
+      <div class="player-count-btns">
+        <button type="button" class="count-btn" data-count="2" onclick="setPlayerCount(2)">2</button>
+        <button type="button" class="count-btn" data-count="3" onclick="setPlayerCount(3)">3</button>
+        <button type="button" class="count-btn" data-count="4" onclick="setPlayerCount(4)">4</button>
+      </div>
+    </div>
+
     <button onclick="randomize()">Рандомизировать</button>
 
     <div class="results" id="results">
-      <div class="player-result">
-        <div class="player-name" id="player1Name">Игрок 1</div>
-        <div class="race-name" id="player1Race">-</div>
-      </div>
-
-      <div class="player-result">
-        <div class="player-name" id="player2Name">Игрок 2</div>
-        <div class="race-name" id="player2Race">-</div>
-      </div>
-
+      <div id="playerSlots"></div>
       <button class="copy-btn" onclick="copyLink(this)">📋 Скопировать ссылку</button>
     </div>
 
@@ -224,7 +255,7 @@
       💡 Договоритесь о seed-фразе с другом. Одинаковая фраза в один день всегда даст одинаковый результат, но завтра будет другой!
     </div>
 
-    <button class="test-btn" onclick="testDistribution()" hidden>🧪 Тест распределения (1000 итераций)</button>
+    <button id="test-btn" class="test-btn" onclick="testDistribution()" hidden>🧪 Тест распределения (1000 итераций)</button>
 
     <div id="testResults"></div>
 
@@ -485,21 +516,58 @@
       return params;
     }
 
+    let playerCount = 2;
+    const playerNames = { 1: 'Игрок 1', 2: 'Игрок 2', 3: 'Игрок 3', 4: 'Игрок 4' };
+
+    function setPlayerCount(count) {
+      playerCount = count;
+      document.querySelectorAll('.count-btn').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.count) === count);
+      });
+      renderPlayerSlots();
+    }
+
+    function renderPlayerSlots() {
+      const container = document.getElementById('playerSlots');
+      container.innerHTML = '';
+      for (let i = 1; i <= playerCount; i++) {
+        const div = document.createElement('div');
+        div.className = 'player-result';
+        div.innerHTML = `
+          <div class="player-name" id="player${i}Name">${playerNames[i]}</div>
+          <div class="race-name" id="player${i}Race">-</div>
+        `;
+        container.appendChild(div);
+      }
+    }
+
     // Инициализация при загрузке страницы
     window.onload = function () {
       const params = getUrlParams();
 
+      // Определяем количество игроков из URL
+      if (params.players) {
+        const n = parseInt(params.players, 10);
+        if (n >= 2 && n <= 4) {
+          playerCount = n;
+        }
+      } else if (params.p3 || params.p4) {
+        playerCount = params.p4 ? 4 : 3;
+      }
+
+      setPlayerCount(playerCount);
+
+      // Восстанавливаем имена игроков из URL
+      for (let i = 1; i <= 4; i++) {
+        if (params['p' + i]) {
+          playerNames[i] = params['p' + i];
+        }
+      }
+      renderPlayerSlots();
+
       if (params.seed) {
         document.getElementById('seed').value = params.seed;
         randomize();
-      }
-
-      if (params.p1) {
-        document.getElementById('player1Name').textContent = params.p1;
-      }
-
-      if (params.p2) {
-        document.getElementById('player2Name').textContent = params.p2;
       }
 
       // Показываем кнопку теста только если есть параметр debug
@@ -523,26 +591,25 @@
 
       const hash = md5(fullSeed);
       const shuffled = shuffleArray(races, hash);
-      const results = [shuffled[0], shuffled[1]];
+      const count = playerCount;
+      const results = shuffled.slice(0, count);
 
-      document.getElementById('player1Race').textContent = results[0];
-      document.getElementById('player2Race').textContent = results[1];
+      for (let i = 1; i <= count; i++) {
+        document.getElementById('player' + i + 'Name').textContent = playerNames[i];
+        document.getElementById('player' + i + 'Race').textContent = results[i - 1];
+      }
       document.getElementById('results').classList.add('show');
 
       updateUrl(seedInput);
     }
 
     function updateUrl(seed) {
-      const params = getUrlParams();
-      let hash = `seed=${encodeURIComponent(seed)}`;
-
-      if (params.p1) {
-        hash += `&p1=${encodeURIComponent(params.p1)}`;
+      let hash = `seed=${encodeURIComponent(seed)}&players=${playerCount}`;
+      for (let i = 1; i <= playerCount; i++) {
+        if (playerNames[i] && playerNames[i] !== 'Игрок ' + i) {
+          hash += `&p${i}=${encodeURIComponent(playerNames[i])}`;
+        }
       }
-      if (params.p2) {
-        hash += `&p2=${encodeURIComponent(params.p2)}`;
-      }
-
       window.location.hash = hash;
     }
 
