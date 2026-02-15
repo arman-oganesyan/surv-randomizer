@@ -38,6 +38,17 @@
       font-size: 28px;
     }
 
+    .title-link {
+      color: inherit;
+      text-decoration: none;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .title-link:hover {
+      opacity: 0.8;
+    }
+
     .input-group {
       margin-bottom: 20px;
     }
@@ -145,10 +156,54 @@
       border-left: 5px solid #667eea;
     }
 
-    .player-name {
+    .player-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .player-name-label {
       font-size: 14px;
       color: #666;
-      margin-bottom: 5px;
+      flex: 1;
+    }
+
+    .player-name-edit-btn {
+      background: none;
+      border: none;
+      padding: 4px;
+      cursor: pointer;
+      color: #888;
+      font-size: 14px;
+      line-height: 1;
+      margin: 0;
+      width: auto;
+      border-radius: 4px;
+      transition: color 0.2s;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .player-name-edit-btn:hover {
+      color: #667eea;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .player-name-input {
+      flex: 1;
+      padding: 6px 8px;
+      border: 1px solid #dee2e6;
+      border-radius: 6px;
+      font-size: 14px;
+      color: #333;
+      background: white;
+    }
+
+    .player-name-input:focus {
+      outline: none;
+      border-color: #667eea;
     }
 
     .race-name {
@@ -227,7 +282,7 @@
 
 <body>
   <div class="container">
-    <h1>🎲 Рандомизатор Рас</h1>
+    <h1><a href="#" class="title-link" id="titleLink">🎲 Рандомизатор Рас</a></h1>
 
     <div class="input-group">
       <label for="seed">Seed-фраза:</label>
@@ -432,7 +487,7 @@
         a = HH(a, b, c, d, x[k + 13], S31, 0x289B7EC6);
         d = HH(d, a, b, c, x[k + 0], S32, 0xEAA127FA);
         c = HH(c, d, a, b, x[k + 3], S33, 0xD4EF3085);
-        b = HH(b, c, d, a, x[k + 6], S34, 0x4881D05);
+        b = HH(b, c, d, a, x[k + 6], S34, 0x04881D05);
         a = HH(a, b, c, d, x[k + 9], S31, 0xD9D4D039);
         d = HH(d, a, b, c, x[k + 12], S32, 0xE6DB99E5);
         c = HH(c, d, a, b, x[k + 15], S33, 0x1FA27CF8);
@@ -516,8 +571,40 @@
       return params;
     }
 
+    const STORAGE_KEY = 'surv-randomizer-player-names';
     let playerCount = 2;
+    let namesLoadedFromUrl = false; // when true, never save to localStorage (preserve local names)
     const playerNames = { 1: 'Игрок 1', 2: 'Игрок 2', 3: 'Игрок 3', 4: 'Игрок 4' };
+
+    function loadPlayerNamesFromStorage() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        return stored ? JSON.parse(stored) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function savePlayerNamesToStorage() {
+      if (namesLoadedFromUrl) return; // never overwrite localStorage when viewing shared link
+      try {
+        const toSave = {};
+        for (let i = 1; i <= 4; i++) {
+          toSave[i] = playerNames[i] || 'Игрок ' + i;
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      } catch (_) {}
+    }
+
+    function getPlayerNamesFromInputs() {
+      const names = {};
+      for (let i = 1; i <= playerCount; i++) {
+        const input = document.getElementById('player' + i + 'Input');
+        const isEditing = input && input.style.display !== 'none';
+        names[i] = (isEditing ? input.value.trim() : (playerNames[i] || 'Игрок ' + i)) || 'Игрок ' + i;
+      }
+      return names;
+    }
 
     function setPlayerCount(count) {
       playerCount = count;
@@ -527,6 +614,31 @@
       renderPlayerSlots();
     }
 
+    function startEditName(i) {
+      const label = document.getElementById('player' + i + 'Label');
+      const editBtn = document.getElementById('player' + i + 'EditBtn');
+      const input = document.getElementById('player' + i + 'Input');
+      label.style.display = 'none';
+      editBtn.style.display = 'none';
+      input.style.display = 'block';
+      input.value = playerNames[i] || 'Игрок ' + i;
+      input.focus();
+    }
+
+    function finishEditName(i) {
+      const label = document.getElementById('player' + i + 'Label');
+      const editBtn = document.getElementById('player' + i + 'EditBtn');
+      const input = document.getElementById('player' + i + 'Input');
+      const val = input.value.trim();
+      playerNames[i] = val || 'Игрок ' + i;
+      label.textContent = playerNames[i];
+      label.style.display = '';
+      editBtn.style.display = '';
+      input.style.display = 'none';
+      namesLoadedFromUrl = false;
+      savePlayerNamesToStorage();
+    }
+
     function renderPlayerSlots() {
       const container = document.getElementById('playerSlots');
       container.innerHTML = '';
@@ -534,9 +646,23 @@
         const div = document.createElement('div');
         div.className = 'player-result';
         div.innerHTML = `
-          <div class="player-name" id="player${i}Name">${playerNames[i]}</div>
+          <div class="player-name-row">
+            <span class="player-name-label" id="player${i}Label"></span>
+            <button type="button" class="player-name-edit-btn" id="player${i}EditBtn" onclick="startEditName(${i})" aria-label="Редактировать">✏️</button>
+            <input type="text" class="player-name-input" id="player${i}Input" placeholder="Игрок ${i}" style="display:none">
+          </div>
           <div class="race-name" id="player${i}Race">-</div>
         `;
+        div.querySelector('#player' + i + 'Label').textContent = playerNames[i] || 'Игрок ' + i;
+        const input = div.querySelector('input');
+        const playerIndex = i;
+        input.addEventListener('blur', () => finishEditName(playerIndex));
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            input.blur();
+          }
+        });
         container.appendChild(div);
       }
     }
@@ -555,25 +681,42 @@
         playerCount = params.p4 ? 4 : 3;
       }
 
-      setPlayerCount(playerCount);
-
-      // Восстанавливаем имена игроков из URL
-      for (let i = 1; i <= 4; i++) {
-        if (params['p' + i]) {
-          playerNames[i] = params['p' + i];
+      // URL first, then localStorage, then defaults
+      const hasNamesInUrl = params.p1 || params.p2 || params.p3 || params.p4;
+      if (hasNamesInUrl) {
+        namesLoadedFromUrl = true;
+        for (let i = 1; i <= 4; i++) {
+          if (params['p' + i]) {
+            playerNames[i] = params['p' + i];
+          }
+        }
+      } else {
+        const stored = loadPlayerNamesFromStorage();
+        if (stored) {
+          for (let i = 1; i <= 4; i++) {
+            if (stored[i]) playerNames[i] = stored[i];
+          }
         }
       }
-      renderPlayerSlots();
+
+      setPlayerCount(playerCount);
 
       if (params.seed) {
         document.getElementById('seed').value = params.seed;
         randomize();
       }
 
-      // Показываем кнопку теста только если есть параметр debug
       if (params.debug) {
-        document.getElementById('test-btn').classList.remove('hidden');
+        document.getElementById('test-btn').removeAttribute('hidden');
       }
+
+      document.getElementById('titleLink').addEventListener('click', function (e) {
+        e.preventDefault();
+        const hasResults = document.getElementById('results').classList.contains('show');
+        if (!hasResults || confirm('Вы уверены? Текущие результаты будут потеряны.')) {
+          window.location.href = window.location.pathname || '/';
+        }
+      });
     };
 
     function randomize() {
@@ -583,6 +726,11 @@
         alert('Пожалуйста, введите seed-фразу!');
         return;
       }
+
+      // Sync names from inputs
+      const names = getPlayerNamesFromInputs();
+      for (let i = 1; i <= 4; i++) playerNames[i] = names[i];
+      savePlayerNamesToStorage();
 
       const currentDate = getCurrentDate();
       const fullSeed = `${seedInput}-${currentDate}`;
@@ -595,7 +743,6 @@
       const results = shuffled.slice(0, count);
 
       for (let i = 1; i <= count; i++) {
-        document.getElementById('player' + i + 'Name').textContent = playerNames[i];
         document.getElementById('player' + i + 'Race').textContent = results[i - 1];
       }
       document.getElementById('results').classList.add('show');
@@ -604,16 +751,24 @@
     }
 
     function updateUrl(seed) {
+      const names = document.getElementById('playerSlots').children.length > 0 ? getPlayerNamesFromInputs() : playerNames;
       let hash = `seed=${encodeURIComponent(seed)}&players=${playerCount}`;
       for (let i = 1; i <= playerCount; i++) {
-        if (playerNames[i] && playerNames[i] !== 'Игрок ' + i) {
-          hash += `&p${i}=${encodeURIComponent(playerNames[i])}`;
+        const name = names[i] || 'Игрок ' + i;
+        if (name !== 'Игрок ' + i) {
+          hash += `&p${i}=${encodeURIComponent(name)}`;
         }
       }
       window.location.hash = hash;
     }
 
     function copyLink(button) {
+      const seedInput = document.getElementById('seed').value.trim();
+      if (!seedInput) {
+        alert('Введите seed-фразу перед копированием ссылки');
+        return;
+      }
+      updateUrl(seedInput);
       const url = window.location.href;
       navigator.clipboard.writeText(url).then(() => {
         const originalText = button.textContent;
@@ -621,6 +776,8 @@
         setTimeout(() => {
           button.textContent = originalText;
         }, 2000);
+      }).catch(() => {
+        alert('Не удалось скопировать ссылку');
       });
     }
 
